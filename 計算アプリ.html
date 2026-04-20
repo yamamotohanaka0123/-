@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>一括計算アプリ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3b82f6',
+                        secondary: '#10b981',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* カスタムスクロールバー */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans min-h-screen flex items-center justify-center p-4">
+
+    <div class="max-w-2xl w-full bg-white rounded-2xl shadow-xl overflow-hidden">
+        <!-- ヘッダー -->
+        <div class="bg-primary p-6 text-white text-center">
+            <h1 class="text-2xl font-bold"><i class="fas fa-calculator mr-2"></i> 一括計算アプリ</h1>
+            <p class="text-blue-100 mt-2 text-sm">複数の金額をまとめて掛け算・割り算します</p>
+        </div>
+
+        <div class="p-6 md:p-8">
+            <!-- エラーメッセージ表示エリア -->
+            <div id="errorMessage" class="hidden mb-4 p-4 bg-red-50 border-l-4 border-red-500 text-red-700 rounded text-sm">
+                <!-- エラーメッセージがここに表示されます -->
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- 入力エリア -->
+                <div class="space-y-6">
+                    <!-- 金額入力 -->
+                    <div>
+                        <label for="amounts" class="block text-sm font-semibold text-gray-700 mb-2">
+                            金額 (改行して複数入力できます)
+                        </label>
+                        <textarea id="amounts" rows="6" 
+                            class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition resize-none"
+                            placeholder="例:&#10;24000&#10;19000&#10;25000"></textarea>
+                    </div>
+
+                    <!-- 計算式設定 -->
+                    <div class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                        <label class="block text-sm font-semibold text-gray-700 mb-3">計算式の設定</label>
+                        <div class="flex items-center space-x-2">
+                            <select id="operator" class="p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary bg-white text-lg font-bold text-gray-700 w-16 text-center appearance-none cursor-pointer">
+                                <option value="*">×</option>
+                                <option value="/">÷</option>
+                            </select>
+                            <input type="number" id="multiplier" step="0.01" value="0.7"
+                                class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary text-lg"
+                                placeholder="数字 (例: 0.7)">
+                        </div>
+                    </div>
+
+                    <!-- 丸め設定 -->
+                    <div class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                        <label class="block text-sm font-semibold text-gray-700 mb-3">計算結果の丸め方（キリ良くする）</label>
+                        <div class="flex flex-col sm:flex-row gap-3">
+                            <select id="roundingType" class="w-full sm:w-1/2 p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary bg-white cursor-pointer text-gray-700">
+                                <option value="ceil">切り上げ</option>
+                                <option value="round">四捨五入</option>
+                                <option value="floor">切り捨て</option>
+                            </select>
+                            <select id="roundingDigit" class="w-full sm:w-1/2 p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary bg-white cursor-pointer text-gray-700">
+                                <option value="1000" selected>1,000単位 (例: 35,000)</option>
+                                <option value="100">100単位 (例: 34,300)</option>
+                                <option value="10">10単位 (例: 34,290)</option>
+                                <option value="1">1単位 (整数)</option>
+                                <option value="0.1">小数点第1位</option>
+                                <option value="none">丸めない</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- 計算ボタン -->
+                    <button onclick="calculate()" class="w-full bg-primary hover:bg-blue-600 text-white font-bold py-3 px-4 rounded-lg shadow-md hover:shadow-lg transition transform hover:-translate-y-0.5 flex items-center justify-center">
+                        <i class="fas fa-play mr-2"></i> 計算する
+                    </button>
+                </div>
+
+                <!-- 結果エリア -->
+                <div class="flex flex-col h-full">
+                    <div class="flex justify-between items-center mb-2">
+                        <h2 class="text-sm font-semibold text-gray-700">計算結果</h2>
+                        <button onclick="copyResults()" id="copyBtn" class="text-xs text-gray-500 hover:text-primary transition hidden items-center">
+                            <i class="far fa-copy mr-1"></i> コピー
+                        </button>
+                    </div>
+                    
+                    <div id="resultsContainer" class="flex-grow bg-gray-50 border border-gray-200 rounded-lg p-4 overflow-y-auto max-h-[400px]">
+                        <div class="text-gray-400 text-center h-full flex flex-col justify-center items-center">
+                            <i class="fas fa-list-ol text-4xl mb-3 opacity-50"></i>
+                            <p class="text-sm">ここに計算結果が表示されます</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.textContent = message;
+            errorDiv.classList.remove('hidden');
+            setTimeout(() => {
+                errorDiv.classList.add('hidden');
+            }, 5000);
+        }
+
+        function formatNumber(num) {
+            // カンマ区切りの文字列を返す（数値型の場合）
+            if (typeof num === 'number') {
+                return num.toLocaleString('en-US', { maximumFractionDigits: 10 });
+            }
+            return num;
+        }
+
+        function calculate() {
+            const amountsText = document.getElementById('amounts').value;
+            const operator = document.getElementById('operator').value;
+            const multiplierStr = document.getElementById('multiplier').value;
+            const roundingType = document.getElementById('roundingType').value;
+            const roundingDigitStr = document.getElementById('roundingDigit').value;
+            const resultsContainer = document.getElementById('resultsContainer');
+            const copyBtn = document.getElementById('copyBtn');
+            const errorDiv = document.getElementById('errorMessage');
+
+            // エラーを非表示
+            errorDiv.classList.add('hidden');
+
+            const multiplier = parseFloat(multiplierStr);
+
+            if (isNaN(multiplier)) {
+                showError("計算する数字を正しく入力してください。（例：0.7）");
+                return;
+            }
+
+            if (operator === '/' && multiplier === 0) {
+                showError("0で割り算することはできません。");
+                return;
+            }
+
+            // 行ごとに分割し、空白行を除外
+            const lines = amountsText.split('\n').map(line => line.trim()).filter(line => line !== '');
+
+            if (lines.length === 0) {
+                showError("金額を入力してください。");
+                return;
+            }
+
+            let resultsHTML = '<ul class="space-y-3">';
+            let hasValidResult = false;
+            let copyText = '';
+
+            lines.forEach((line, index) => {
+                // 全角数字を半角に、カンマを除去して数値化
+                const normalizedLine = line.replace(/[０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0)).replace(/,/g, '');
+                const amount = parseFloat(normalizedLine);
+
+                if (isNaN(amount)) {
+                    resultsHTML += `
+                        <li class="bg-white p-3 rounded shadow-sm border-l-4 border-red-400">
+                            <span class="text-red-500 font-semibold break-all">「${line}」は数字ではありません</span>
+                        </li>`;
+                    copyText += `エラー: ${line}\n`;
+                } else {
+                    hasValidResult = true;
+                    let rawResult = operator === '*' ? amount * multiplier : amount / multiplier;
+                    let displayResult;
+
+                    if (roundingDigitStr === 'none') {
+                        // JavaScriptの浮動小数点誤差を少し軽減するための丸め (例: 1.0000000000000002 -> 1)
+                        displayResult = Math.round(rawResult * 100000000) / 100000000;
+                    } else {
+                        const digit = parseFloat(roundingDigitStr);
+                        let temp;
+                        
+                        // 桁数に応じた計算
+                        if (digit >= 1) {
+                            temp = rawResult / digit;
+                            if (roundingType === 'round') temp = Math.round(temp);
+                            else if (roundingType === 'ceil') temp = Math.ceil(temp);
+                            else if (roundingType === 'floor') temp = Math.floor(temp);
+                            displayResult = temp * digit;
+                        } else {
+                            // 0.1などの小数の場合
+                            const factor = 1 / digit;
+                            temp = rawResult * factor;
+                            if (roundingType === 'round') temp = Math.round(temp);
+                            else if (roundingType === 'ceil') temp = Math.ceil(temp);
+                            else if (roundingType === 'floor') temp = Math.floor(temp);
+                            displayResult = temp / factor;
+                        }
+                    }
+
+                    const operatorSymbol = operator === '*' ? '×' : '÷';
+                    const formulaText = `${formatNumber(amount)} ${operatorSymbol} ${multiplier}`;
+                    const resultText = formatNumber(displayResult);
+
+                    resultsHTML += `
+                        <li class="bg-white p-3 rounded shadow-sm border-l-4 border-secondary flex flex-col sm:flex-row sm:justify-between sm:items-center">
+                            <span class="text-xs text-gray-500 mb-1 sm:mb-0">${formulaText} =</span>
+                            <span class="text-lg font-bold text-gray-800 break-all pl-2">${resultText}</span>
+                        </li>`;
+                    
+                    copyText += `${resultText}\n`;
+                }
+            });
+
+            resultsHTML += '</ul>';
+            resultsContainer.innerHTML = resultsHTML;
+
+            // コピー用にデータを保存
+            resultsContainer.setAttribute('data-copy', copyText.trim());
+
+            if (hasValidResult) {
+                copyBtn.classList.remove('hidden');
+                copyBtn.classList.add('flex');
+            } else {
+                copyBtn.classList.add('hidden');
+                copyBtn.classList.remove('flex');
+            }
+        }
+
+        function copyResults() {
+            const resultsContainer = document.getElementById('resultsContainer');
+            const textToCopy = resultsContainer.getAttribute('data-copy');
+            const copyBtn = document.getElementById('copyBtn');
+            const originalHTML = copyBtn.innerHTML;
+
+            if (textToCopy) {
+                // navigator.clipboard が使えない環境へのフォールバック
+                const textArea = document.createElement("textarea");
+                textArea.value = textToCopy;
+                document.body.appendChild(textArea);
+                textArea.select();
+                try {
+                    document.execCommand('copy');
+                    
+                    // ボタンの見た目を変更してフィードバック
+                    copyBtn.innerHTML = '<i class="fas fa-check text-secondary mr-1"></i> コピー完了';
+                    copyBtn.classList.add('text-secondary');
+                    
+                    setTimeout(() => {
+                        copyBtn.innerHTML = originalHTML;
+                        copyBtn.classList.remove('text-secondary');
+                    }, 2000);
+                } catch (err) {
+                    showError("コピーに失敗しました。");
+                }
+                document.body.removeChild(textArea);
+            }
+        }
+    </script>
+</body>
+</html>
